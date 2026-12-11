@@ -1671,8 +1671,7 @@ class Shutter(DigitalOut):
 
 
 class Trigger(DigitalOut):
-    """Customized version of :obj:`DigitalOut` that tracks edge type.
-    """
+    """A :obj:`DigitalOut` that generates a trigger edge, including on inverted lines."""
     description = "trigger device"
     allowed_children = [TriggerableDevice]
 
@@ -1685,25 +1684,27 @@ class Trigger(DigitalOut):
         Args:
             name (str): python variable name to assign the quantity to.
             parent_device (:obj:`IntermediateDevice`): Device this quantity is attached to.
-            trigger_edge_type (str, optional): Allowed values are `'rising'` and `'falling'`.
-            **kwargs: Passed to :func:`Output.__init__`.
+            trigger_edge_type (str, optional): Edge seen by the triggered device,
+                either `'rising'` or `'falling'`.
+            **kwargs: Passed to :class:`DigitalOut`. Set `inverted=True` when the
+                digital signal is inverted between the output and the device.
 
         """
         DigitalOut.__init__(self, name, parent_device, connection, **kwargs)
         self.trigger_edge_type = trigger_edge_type
-        if self.trigger_edge_type == "rising":
-            self.enable = self.go_high
-            self.disable = self.go_low
-            self.allowed_states = {1: "enabled", 0: "disabled"}
-        elif self.trigger_edge_type == "falling":
-            self.enable = self.go_low
-            self.disable = self.go_high
-            self.allowed_states = {1: "disabled", 0: "enabled"}
-        else:
+        if trigger_edge_type not in ("rising", "falling"):
             raise ValueError(
                 "trigger_edge_type must be 'rising' or 'falling', not "
                 f"'{trigger_edge_type}'."
             )
+
+        active_high = (trigger_edge_type == "rising") != self.inverted
+        if active_high:
+            self.enable, self.disable = self.go_high, self.go_low
+            self.allowed_states = {1: "enabled", 0: "disabled"}
+        else:
+            self.enable, self.disable = self.go_low, self.go_high
+            self.allowed_states = {1: "disabled", 0: "enabled"}
         # A list of the times this trigger has been asked to trigger:
         self.triggerings = []
 
